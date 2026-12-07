@@ -104,6 +104,26 @@ class SdJwtVerifierTest {
             test("W251bGwsImIiXQ", "salt must be a json string")
         }
 
+    @Test
+    fun `rejects sd-jwt with blank disclosures and no key-binding`() =
+        runTest {
+            val verifier = SdJwtVerifier(Clock.fixed(Instant.fromEpochSeconds(1772703040L)))
+            val exception =
+                assertFailsWith<SdJwtVerificationException> {
+                    verifier.verify(NoSignatureValidation, "$jwt~~~").getOrThrow()
+                }
+            val invalidDisclosures = assertIs<VerificationError.InvalidDisclosures>(exception.reason).invalidDisclosures
+            assertEquals(1, invalidDisclosures.size)
+            assertEquals(
+                "Expected start of the array '[', but had 'EOF' instead at path: $\nJSON input: ",
+                invalidDisclosures.keys.first(),
+            )
+            assertEquals(
+                List(2) { "" },
+                invalidDisclosures.values.first(),
+            )
+        }
+
     private suspend fun SdJwtVerifier<JwtAndClaims>.verifyExpectingError(
         expectedError: VerificationError,
         unverifiedSdJwt: String,

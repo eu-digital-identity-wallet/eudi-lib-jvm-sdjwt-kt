@@ -233,19 +233,26 @@ internal object StandardSerialization {
      * @return the JWT and the list of disclosures and the Key Binding JWT (as string), or raises [ParsingError]
      * @throws SdJwtVerificationException with a [ParsingError] in case the given string cannot be parsed
      */
-    fun parse(unverifiedSdJwt: String): Triple<Jwt, List<String>, Jwt?> {
-        val parts = unverifiedSdJwt.split(RFC9901.DISCLOSURE_SEPARATOR)
-        if (parts.size <= 1) throw ParsingError.asException()
-        val jwt = parts[0]
-        val containsKeyBinding = !unverifiedSdJwt.endsWith(RFC9901.DISCLOSURE_SEPARATOR)
-        val ds =
-            parts
-                .drop(1)
-                .run { if (containsKeyBinding) dropLast(1) else this }
-                .filter { it.isNotBlank() }
-        val kbJwt = if (containsKeyBinding) parts.last() else null
-        return Triple(jwt, ds, kbJwt)
-    }
+    fun parse(unverifiedSdJwt: String): Triple<Jwt, List<String>, Jwt?> =
+        if (unverifiedSdJwt.endsWith(RFC9901.DISCLOSURE_SEPARATOR)) {
+            // SD-JWT contains no Key-Binding JWT
+            val parts =
+                unverifiedSdJwt
+                    .split(RFC9901.DISCLOSURE_SEPARATOR)
+                    .dropLast(1) // drop last blank String returned by split
+            if (parts.isEmpty()) throw ParsingError.asException() // expect at least jwt
+            val jwt = parts[0]
+            val disclosures = parts.drop(1)
+            Triple(jwt, disclosures, null)
+        } else {
+            // SD-JWT contains Key-Binding JWT
+            val parts = unverifiedSdJwt.split(RFC9901.DISCLOSURE_SEPARATOR)
+            if (parts.size < 2) throw ParsingError.asException() // expect at least jwt and key-binding
+            val jwt = parts[0]
+            val disclosures = parts.drop(1).dropLast(1)
+            val keyBindingJwt = parts.last()
+            Triple(jwt, disclosures, keyBindingJwt)
+        }
 
     private fun <T> Iterable<T>.concat(get: (T) -> String): String =
         joinToString(

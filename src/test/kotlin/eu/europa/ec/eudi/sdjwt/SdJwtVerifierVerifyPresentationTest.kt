@@ -234,6 +234,36 @@ class SdJwtVerifierVerifyPresentationTest {
             )
         }
 
+    @Test
+    fun `when sd-jwt has a valid jwt and blank disclosures, no keyBinding verify should return InvalidDisclosures`() =
+        runTest {
+            verifyPresentationExpectingError(
+                VerificationError.InvalidDisclosures(
+                    mapOf(
+                        "Expected start of the array '[', but had 'EOF' instead at path: $\nJSON input: " to List(2) { "" },
+                    ),
+                ),
+                NoSignatureValidation,
+                KeyBindingVerifier.MustNotBePresent,
+                "$jwt~~~",
+            )
+        }
+
+    @Test
+    fun `when sd-jwt has a valid jwt and keyBinding, and blank disclosures, verify should return InvalidDisclosures`() =
+        runTest {
+            verifyPresentationExpectingError(
+                VerificationError.InvalidDisclosures(
+                    mapOf(
+                        "Expected start of the array '[', but had 'EOF' instead at path: $\nJSON input: " to List(2) { "" },
+                    ),
+                ),
+                NoSignatureValidation,
+                KeyBindingVerifierMustBePresent,
+                "$jwt~~~$kbWithD1",
+            )
+        }
+
     private val sdJwtVerifier = SdJwtVerifier(Clock.fixed(Instant.fromEpochSeconds(1735689500L)))
 
     private suspend fun verifyPresentationExpectingError(

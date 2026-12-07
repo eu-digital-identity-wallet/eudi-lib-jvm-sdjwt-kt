@@ -339,7 +339,7 @@ class SdJwtVcVerifierTest {
             suspend fun test(disclosure: String) {
                 val exception =
                     assertFailsWith<SdJwtVerificationException> {
-                        verifier.verify("$unverifiedSdJwt~$disclosure~").getOrThrow()
+                        verifier.verify("$unverifiedSdJwt$disclosure~").getOrThrow()
                     }
                 val error = assertIs<VerificationError.InvalidDisclosures>(exception.reason)
                 val invalidDisclosures = error.invalidDisclosures
