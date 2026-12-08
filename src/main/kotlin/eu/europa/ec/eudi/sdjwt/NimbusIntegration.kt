@@ -15,6 +15,7 @@
  */
 package eu.europa.ec.eudi.sdjwt
 
+import com.nimbusds.jose.util.JSONObjectUtils
 import eu.europa.ec.eudi.sdjwt.dsl.values.SdJwtObjectBuilder
 import eu.europa.ec.eudi.sdjwt.vc.NimbusSdJwtVcVerifierFactory
 import eu.europa.ec.eudi.sdjwt.vc.SdJwtVcVerifierFactory
@@ -50,7 +51,6 @@ import com.nimbusds.jose.jwk.RSAKey as NimbusRSAKey
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet as NimbusImmutableJWKSet
 import com.nimbusds.jose.jwk.source.JWKSource as NimbusJWKSource
 import com.nimbusds.jose.proc.BadJOSEException as NimbusBadJOSEException
-import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier as NimbusDefaultJOSEObjectTypeVerifier
 import com.nimbusds.jose.proc.JOSEObjectTypeVerifier as NimbusJOSEObjectTypeVerifier
 import com.nimbusds.jose.proc.SecurityContext as NimbusSecurityContext
 import com.nimbusds.jwt.EncryptedJWT as NimbusEncryptedJWT
@@ -60,7 +60,6 @@ import com.nimbusds.jwt.JWTParser as NimbusJWTParser
 import com.nimbusds.jwt.PlainJWT as NimbusPlainJWT
 import com.nimbusds.jwt.SignedJWT as NimbusSignedJWT
 import com.nimbusds.jwt.proc.BadJWTException as NimbusBadJWTException
-import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier as NimbusDefaultJWTClaimsVerifier
 import com.nimbusds.jwt.proc.JWTClaimsSetVerifier as NimbusJWTClaimsSetVerifier
 import com.nimbusds.jwt.proc.JWTProcessor as NimbusJWTProcessor
 
@@ -97,10 +96,9 @@ where PubKey : NimbusJWK,
  * to a KotlinX Serialization compatible representation
  */
 fun NimbusJWTClaimsSet.jsonObject(): JsonObject =
-    toPayload().toBytes().run {
-        val s: String = this.decodeToString()
-        Json.parseToJsonElement(s).jsonObject
-    }
+    Json.decodeFromString<JsonObject>(
+        JSONObjectUtils.toJSONString(toJSONObject(true)), // serialize null claims
+    )
 
 private fun NimbusJWK.asJsonObject(): JsonObject = Json.parseToJsonElement(toJSONString()).jsonObject
 
