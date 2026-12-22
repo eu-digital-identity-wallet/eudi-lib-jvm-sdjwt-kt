@@ -41,6 +41,8 @@ import java.util.*
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -188,6 +190,58 @@ class KeyBindingTest {
                 test(whatToDisclose, expectedNumberOfDisclosures)
             }
         }
+
+    @Test
+    fun `key binding jwt is verified with the holder key in cnf even if its header has a kid that cnf lacks`() =
+        runTest {
+            val holderPubKeyWithoutKid = ECKey.Builder(holder.pubKey() as ECKey).keyID(null).build()
+            presentAndVerify(holderPubKeyWithoutKid)
+        }
+
+    @Test
+    fun `key binding jwt is verified with the holder key in cnf even if its header has a different kid`() =
+        runTest {
+            val holderPubKeyWithOtherKid = ECKey.Builder(holder.pubKey() as ECKey).keyID("other").build()
+            presentAndVerify(holderPubKeyWithOtherKid)
+        }
+
+    @Test
+    fun `key binding jwt is rejected if signed with a key other than the one in cnf even if the kid matches`() =
+        runTest {
+            val otherPubKeyWithSameKid = genKey("holder").toPublicJWK()
+
+            val error = assertFailsWith<SdJwtVerificationException> { presentAndVerify(otherPubKeyWithSameKid) }
+            val keyBindingFailed = assertIs<VerificationError.KeyBindingFailed>(error.reason)
+            assertIs<KeyBindingError.InvalidKeyBindingJwt>(keyBindingFailed.details)
+        }
+
+    /**
+     * Issues an SD-JWT having [cnfKey] in `cnf`, and verifies its presentation by [holder].
+     * The Key Binding JWT is signed with the key of [holder], and its header has the `kid` of that key.
+     */
+    private suspend fun presentAndVerify(cnfKey: ECKey) {
+        val emailCredential =
+            SampleCredential(
+                givenName = "John",
+                familyName = "Doe",
+                email = "john@foobar.com",
+                countries = listOf("GR", "DE"),
+            )
+        holder.storeCredential(issuer.issue(cnfKey, emailCredential))
+
+        val verifier =
+            VerifierActor(
+                "Sample Verifier Actor",
+                setOf(ClaimPath.claim("credentialSubject").claim("email")),
+                1,
+                verifier,
+            )
+        val presentedSdJwt = holder.present(verifier.query())
+        val kbJwt = SignedJWT.parse(presentedSdJwt.substringAfterLast("~"))
+        assertEquals("holder", kbJwt.header.keyID)
+
+        verifier.acceptPresentation(presentedSdJwt)
+    }
 
     private fun genKey(kid: String) = ECKeyGenerator(Curve.P_256).keyID(kid).generate()
 }

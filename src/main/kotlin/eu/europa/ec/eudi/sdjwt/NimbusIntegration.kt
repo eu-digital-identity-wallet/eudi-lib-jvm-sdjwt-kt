@@ -73,6 +73,9 @@ import com.nimbusds.jwt.proc.JWTProcessor as NimbusJWTProcessor
  * - The header contains the signing algorithm claim
  * - The JWT must be signed by the given [holderPubKey]
  *
+ * The `kid` header parameter of the Key Binding JWT is ignored. The signature is verified against a specific key,
+ * [holderPubKey], so there is no JWK Set from which to select a key using `kid` as a hint.
+ *
  * @param holderPubKey the public key of the holder
  */
 internal fun <PubKey> keyBindingJWTProcessor(
@@ -84,7 +87,7 @@ where PubKey : NimbusJWK,
         null,
         null,
         NimbusImmutableJWKSet(NimbusJWKSet(listOf(holderPubKey))),
-        true,
+        false,
     )
 
 //
