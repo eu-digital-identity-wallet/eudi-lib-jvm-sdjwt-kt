@@ -268,7 +268,7 @@ class SdJwtFactory internal constructor(
                 buildJsonObject { putJsonArray(RFC9901.CLAIM_SD) { add(digest.value) } }
 
             override fun empty(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 obj: DisclosableObject<String, JsonElement>,
             ): Disclosed {
                 val minDigests = (obj as? SdJwtObject)?.minimumDigests ?: fallbackMinimumDigests
@@ -280,7 +280,7 @@ class SdJwtFactory internal constructor(
             }
 
             override fun ifId(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 key: String,
                 id: Disclosable<DisclosableValue.Id<String, JsonElement>>,
             ): Disclosed {
@@ -307,7 +307,7 @@ class SdJwtFactory internal constructor(
             }
 
             override fun ifArray(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 key: String,
                 array: Disclosable<DisclosableValue.Arr<String, JsonElement>>,
                 foldedArray: Disclosed,
@@ -335,7 +335,7 @@ class SdJwtFactory internal constructor(
                 }
 
             override fun ifObject(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 key: String,
                 obj: Disclosable<DisclosableValue.Obj<String, JsonElement>>,
                 foldedObject: Disclosed,
@@ -371,7 +371,7 @@ class SdJwtFactory internal constructor(
                 buildJsonObject { put(RFC9901.CLAIM_ARRAY_ELEMENT_DIGEST, digest.value) }
 
             override fun empty(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 array: DisclosableArray<String, JsonElement>,
             ): Disclosed {
                 val minDigests = (array as? SdJwtArray)?.minimumDigests ?: fallbackMinimumDigests
@@ -387,7 +387,7 @@ class SdJwtFactory internal constructor(
             override fun combineMetadata(metadata: List<Disclosures>): Disclosures = Disclosures.combineArrayDisclosures(metadata)
 
             override fun ifId(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 index: Int,
                 id: Disclosable<DisclosableValue.Id<String, JsonElement>>,
             ): Disclosed {
@@ -414,7 +414,7 @@ class SdJwtFactory internal constructor(
             }
 
             override fun ifArray(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 index: Int,
                 array: Disclosable<DisclosableValue.Arr<String, JsonElement>>,
                 foldedArray: Disclosed,
@@ -444,7 +444,7 @@ class SdJwtFactory internal constructor(
                 }
 
             override fun ifObject(
-                path: List<String?>,
+                path: List<PathSegment<String>>,
                 index: Int,
                 obj: Disclosable<DisclosableValue.Obj<String, JsonElement>>,
                 foldedObject: Disclosed,

@@ -18,6 +18,35 @@ package eu.europa.ec.eudi.sdjwt.dsl.values
 import eu.europa.ec.eudi.sdjwt.dsl.Disclosable
 
 /**
+ * A segment of a path used during a fold operation over a disclosable structure.
+ *
+ * Paths produced while folding are always concrete: [Claim] addresses a named attribute
+ * (object key) and [ArrayElement] addresses an array element by its zero-based index.
+ *
+ * @param K the type of claim names
+ */
+sealed interface PathSegment<out K> {
+
+    /**
+     * A named attribute (object key).
+     *
+     * @param key the name of the attribute
+     */
+    data class Claim<K>(
+        val key: K,
+    ) : PathSegment<K>
+
+    /**
+     * An element of an array, addressed by its zero-based index.
+     *
+     * @param index the zero-based index of the array element
+     */
+    data class ArrayElement(
+        val index: Int,
+    ) : PathSegment<Nothing>
+}
+
+/**
  * Enhanced context object for fold operations that includes path tracking and metadata.
  *
  * @param R The result type of the fold operation
@@ -27,7 +56,7 @@ import eu.europa.ec.eudi.sdjwt.dsl.Disclosable
  * @property metadata Additional metadata for the fold operation
  */
 data class Folded<out K, out M, out R>(
-    val path: List<K?> = emptyList(),
+    val path: List<PathSegment<K>> = emptyList(),
     val metadata: M,
     val result: R,
 )
@@ -50,7 +79,7 @@ interface ObjectFoldHandlers<K, in A, M, R> {
      * @return The empty fold context
      */
     fun empty(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         obj: DisclosableObject<K, A>,
     ): Folded<K, M, R>
 
@@ -63,7 +92,7 @@ interface ObjectFoldHandlers<K, in A, M, R> {
      * @return The fold context with the result and metadata
      */
     fun ifId(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         key: K,
         id: Disclosable<DisclosableValue.Id<K, A>>,
     ): Folded<K, M, R>
@@ -78,7 +107,7 @@ interface ObjectFoldHandlers<K, in A, M, R> {
      * @return The fold context with the result and metadata
      */
     fun ifArray(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         key: K,
         array: Disclosable<DisclosableValue.Arr<K, A>>,
         foldedArray: Folded<K, M, R>,
@@ -94,7 +123,7 @@ interface ObjectFoldHandlers<K, in A, M, R> {
      * @return The fold context with the result and metadata
      */
     fun ifObject(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         key: K,
         obj: Disclosable<DisclosableValue.Obj<K, A>>,
         foldedObject: Folded<K, M, R>,
@@ -110,7 +139,7 @@ interface ArrayFoldHandlers<K, in A, M, R> {
      * @return The empty fold context
      */
     fun empty(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         array: DisclosableArray<K, A>,
     ): Folded<K, M, R>
 
@@ -139,7 +168,7 @@ interface ArrayFoldHandlers<K, in A, M, R> {
      * @return The fold context with the result and metadata
      */
     fun ifId(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         index: Int,
         id: Disclosable<DisclosableValue.Id<K, A>>,
     ): Folded<K, M, R>
@@ -154,7 +183,7 @@ interface ArrayFoldHandlers<K, in A, M, R> {
      * @return The fold context with the result and metadata
      */
     fun ifArray(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         index: Int,
         array: Disclosable<DisclosableValue.Arr<K, A>>,
         foldedArray: Folded<K, M, R>,
@@ -170,7 +199,7 @@ interface ArrayFoldHandlers<K, in A, M, R> {
      * @return The fold context with the result and metadata
      */
     fun ifObject(
-        path: List<K?>,
+        path: List<PathSegment<K>>,
         index: Int,
         obj: Disclosable<DisclosableValue.Obj<K, A>>,
         foldedObject: Folded<K, M, R>,
@@ -250,12 +279,12 @@ private class Fold<K, A, R, M>(
     private val postProcess: (Folded<K, M, R>) -> Folded<K, M, R>,
 ) {
     // DeepRecursiveFunction for folding objects with path tracking
-    val foldObject: DeepRecursiveFunction<Pair<DisclosableObject<K, A>, List<K?>>, Folded<K, M, R>> =
+    val foldObject: DeepRecursiveFunction<Pair<DisclosableObject<K, A>, List<PathSegment<K>>>, Folded<K, M, R>> =
         DeepRecursiveFunction { (obj, currentPath) ->
             val emptyFolded = objectHandlers.empty(currentPath, obj)
             val result =
                 obj.content.entries.fold(emptyFolded) { acc, (key, disclosableElement) ->
-                    val keyPath = currentPath + key
+                    val keyPath = currentPath + PathSegment.Claim(key)
                     val folded =
                         when (val disclosableValue = disclosableElement.value) {
                             is DisclosableValue.Id<K, A> -> {
@@ -284,36 +313,36 @@ private class Fold<K, A, R, M>(
         }
 
     // DeepRecursiveFunction for folding arrays with path tracking
-    val foldArray: DeepRecursiveFunction<Pair<DisclosableArray<K, A>, List<K?>>, Folded<K, M, R>> =
+    val foldArray: DeepRecursiveFunction<Pair<DisclosableArray<K, A>, List<PathSegment<K>>>, Folded<K, M, R>> =
         DeepRecursiveFunction { (arr, currentPath) ->
             val emptyFolded = arrayHandlers.empty(currentPath, arr)
-            val arrayContentPathPrefix = currentPath + null
 
             val elementResults = mutableListOf<R>()
             val elementMetadata = mutableListOf<M>()
             elementMetadata.add(emptyFolded.metadata)
 
             arr.content.forEachIndexed { index, disclosableElement ->
+                val elementPath = currentPath + PathSegment.ArrayElement(index)
                 val folded =
                     when (val disclosableValue = disclosableElement.value) {
                         is DisclosableValue.Id<K, A> -> {
                             @Suppress("UNCHECKED_CAST")
                             val id = disclosableElement as Disclosable<DisclosableValue.Id<K, A>>
-                            arrayHandlers.ifId(arrayContentPathPrefix, index, id)
+                            arrayHandlers.ifId(currentPath, index, id)
                         }
 
                         is DisclosableValue.Arr<K, A> -> {
                             @Suppress("UNCHECKED_CAST")
                             val array = disclosableElement as Disclosable<DisclosableValue.Arr<K, A>>
-                            val foldedArray = callRecursive(disclosableValue.value to (arrayContentPathPrefix + null))
-                            arrayHandlers.ifArray(arrayContentPathPrefix, index, array, foldedArray)
+                            val foldedArray = callRecursive(disclosableValue.value to elementPath)
+                            arrayHandlers.ifArray(currentPath, index, array, foldedArray)
                         }
 
                         is DisclosableValue.Obj<K, A> -> {
                             @Suppress("UNCHECKED_CAST")
                             val obj = disclosableElement as Disclosable<DisclosableValue.Obj<K, A>>
-                            val foldedObj = foldObject.callRecursive(disclosableValue.value to arrayContentPathPrefix)
-                            arrayHandlers.ifObject(arrayContentPathPrefix, index, obj, foldedObj)
+                            val foldedObj = foldObject.callRecursive(disclosableValue.value to elementPath)
+                            arrayHandlers.ifObject(currentPath, index, obj, foldedObj)
                         }
                     }
                 elementResults.add(folded.result)
@@ -326,7 +355,7 @@ private class Fold<K, A, R, M>(
 
             val result =
                 Folded(
-                    path = arrayContentPathPrefix,
+                    path = currentPath,
                     metadata = finalArrayMetadata,
                     result = finalArrayResult,
                 )
