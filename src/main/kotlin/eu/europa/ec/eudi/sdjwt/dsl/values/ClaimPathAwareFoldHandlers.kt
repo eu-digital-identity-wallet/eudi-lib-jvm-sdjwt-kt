@@ -45,7 +45,7 @@ abstract class ClaimPathAwareObjectFoldHandlers<A, M, R> : ObjectFoldHandlers<St
     ): Pair<M, R>
 
     final override fun empty(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         obj: DisclosableObject<String, A>,
     ): Folded<String, M, R> {
         val (m, r) = empty(path.toClaimPath(), obj)
@@ -55,12 +55,12 @@ abstract class ClaimPathAwareObjectFoldHandlers<A, M, R> : ObjectFoldHandlers<St
     /**
      * Constructs a [ClaimPath] by appending a new named attribute element to the given parent path.
      *
-     * @param path The list of string segments representing the parent path (can include `null` for wildcards).
+     * @param path The list of path segments representing the parent path
      * @param key The name of the new attribute to append.
      * @return A [ClaimPath] representing the full path to the new attribute.
      */
     protected fun attributeClaimPath(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         key: String,
     ): ClaimPath =
         path
@@ -109,7 +109,7 @@ abstract class ClaimPathAwareObjectFoldHandlers<A, M, R> : ObjectFoldHandlers<St
     ): Pair<M, R>
 
     final override fun ifId(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         key: String,
         id: Disclosable<DisclosableValue.Id<String, A>>,
     ): Folded<String, M, R> {
@@ -118,7 +118,7 @@ abstract class ClaimPathAwareObjectFoldHandlers<A, M, R> : ObjectFoldHandlers<St
     }
 
     final override fun ifArray(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         key: String,
         array: Disclosable<DisclosableValue.Arr<String, A>>,
         foldedArray: Folded<String, M, R>,
@@ -128,7 +128,7 @@ abstract class ClaimPathAwareObjectFoldHandlers<A, M, R> : ObjectFoldHandlers<St
     }
 
     final override fun ifObject(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         key: String,
         obj: Disclosable<DisclosableValue.Obj<String, A>>,
         foldedObject: Folded<String, M, R>,
@@ -164,7 +164,7 @@ abstract class ClaimPathAwareArrayFoldHandlers<A, M, R> : ArrayFoldHandlers<Stri
     ): Pair<M, R>
 
     final override fun empty(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         array: DisclosableArray<String, A>,
     ): Folded<String, M, R> {
         val (m, r) = empty(path.toClaimPath(), array)
@@ -190,12 +190,12 @@ abstract class ClaimPathAwareArrayFoldHandlers<A, M, R> : ArrayFoldHandlers<Stri
     /**
      * Constructs a [ClaimPath] by appending a new array index element to the given parent path.
      *
-     * @param path The list of string segments representing the parent path (can include `null` for wildcards).
+     * @param path The list of path segments representing the parent path
      * @param index The integer index of the new array element to append.
      * @return A [ClaimPath] representing the full path to the new array element.
      */
     private fun elementClaimPath(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         index: Int,
     ): ClaimPath {
         val indexElement = ClaimPathElement.ArrayElement(index)
@@ -246,7 +246,7 @@ abstract class ClaimPathAwareArrayFoldHandlers<A, M, R> : ArrayFoldHandlers<Stri
     ): Pair<M, R>
 
     final override fun ifId(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         index: Int,
         id: Disclosable<DisclosableValue.Id<String, A>>,
     ): Folded<String, M, R> {
@@ -255,7 +255,7 @@ abstract class ClaimPathAwareArrayFoldHandlers<A, M, R> : ArrayFoldHandlers<Stri
     }
 
     final override fun ifArray(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         index: Int,
         array: Disclosable<DisclosableValue.Arr<String, A>>,
         foldedArray: Folded<String, M, R>,
@@ -265,7 +265,7 @@ abstract class ClaimPathAwareArrayFoldHandlers<A, M, R> : ArrayFoldHandlers<Stri
     }
 
     final override fun ifObject(
-        path: List<String?>,
+        path: List<PathSegment<String>>,
         index: Int,
         obj: Disclosable<DisclosableValue.Obj<String, A>>,
         foldedObject: Folded<String, M, R>,
@@ -275,13 +275,14 @@ abstract class ClaimPathAwareArrayFoldHandlers<A, M, R> : ArrayFoldHandlers<Stri
     }
 }
 
-private fun List<String?>.toClaimPath(): ClaimPath? {
+private fun List<PathSegment<String>>.toClaimPath(): ClaimPath? {
     if (isEmpty()) return null
-    val head = requireNotNull(first()) { "First path segment must be an object key" }
-    return drop(1).fold(ClaimPath.claim(head)) { path, claim ->
-        when (claim) {
-            null -> path.allArrayElements()
-            else -> path.claim(claim)
+    val elements =
+        map { segment ->
+            when (segment) {
+                is PathSegment.Claim -> ClaimPathElement.Claim(segment.key)
+                is PathSegment.ArrayElement -> ClaimPathElement.ArrayElement(segment.index)
+            }
         }
-    }
+    return ClaimPath(elements.first(), *elements.drop(1).toTypedArray())
 }
